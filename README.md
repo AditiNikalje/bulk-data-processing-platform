@@ -30,6 +30,13 @@ curl -X POST http://127.0.0.1:8000/api/imports/validate/ \
   -F "file=@sample_data/valid_records.csv"
 ```
 
+To see row-level validation errors, upload the mixed-validity fixture:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/imports/validate/ \\
+  -F "file=@sample_data/mixed_records.csv"
+```
+
 The CSV must contain these headers:
 
 ```csv
