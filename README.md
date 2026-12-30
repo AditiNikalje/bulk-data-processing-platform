@@ -1,5 +1,7 @@
 # Bulk Data Processing Platform
 
+[![Tests](https://github.com/AditiNikalje/bulk-data-processing-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/AditiNikalje/bulk-data-processing-platform/actions/workflows/tests.yml)
+
 A Django REST Framework API for validating CSV and Excel uploads with **Python, Pandas and openpyxl**.
 
 > **Current scope:** Synchronous file upload and validation with structured row-level feedback. This version does not persist uploaded records or run background jobs.
