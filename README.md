@@ -52,6 +52,11 @@ For an upload containing one valid row and one invalid row:
       "row": 3,
       "errors": [
         {
+          "field": "name",
+          "code": "required",
+          "message": "Name is required."
+        },
+        {
           "field": "email",
           "code": "invalid_email",
           "message": "Enter a valid email address."
