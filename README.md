@@ -1,25 +1,44 @@
 # Bulk Data Processing Platform
 
-A portfolio project exploring reliable spreadsheet ingestion and validation with **Python, Django REST Framework, Pandas, NumPy and PostgreSQL**.
+A Django REST Framework API for validating CSV and Excel uploads with **Python, Pandas and openpyxl**.
 
-> **Status:** Initial API and validation implementation committed. Batched database persistence, authentication, asynchronous jobs and reproducible benchmarks remain on the roadmap.
+> **Current scope:** Synchronous file upload and validation with structured row-level feedback. This version does not persist uploaded records or run background jobs.
 
-## Implemented in this version
+## What is implemented
 
-- Django REST Framework endpoint for CSV and XLSX uploads.
-- 10 MB request-file size limit.
-- Required-column checks for a small example schema: `name`, `email`, `amount`.
-- Vectorized Pandas validation for missing names, invalid email formats and negative/non-numeric amounts.
-- Structured row-level validation errors.
-- Unit tests for validation rules.
+- `POST /api/imports/validate/` accepts CSV and XLSX files as multipart form data.
+- Rejects missing files, unsupported extensions and uploads larger than 10 MB.
+- Checks the example schema: `name`, `email`, `amount`.
+- Uses Pandas column operations for required-name, email-format and numeric/non-negative amount checks.
+- Returns total, valid and invalid row counts plus field-level error codes and spreadsheet row numbers.
+- Includes unit tests for validation logic and API tests for CSV/XLSX uploads and request errors.
 
-## API
+## Example API request
 
-`POST /api/imports/validate/`
+Start the development server:
 
-Send a multipart form-data request with a `file` field containing a CSV or XLSX file. The example schema must contain `name`, `email` and `amount`.
+```bash
+python manage.py runserver
+```
 
-Example response:
+Upload a CSV file:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/imports/validate/ \
+  -F "file=@sample_data/valid_records.csv"
+```
+
+The CSV must contain these headers:
+
+```csv
+name,email,amount
+Asha,asha@example.com,120
+Ravi,ravi@example.com,0
+```
+
+## Example response
+
+For an upload containing one valid row and one invalid row:
 
 ```json
 {
@@ -34,6 +53,11 @@ Example response:
           "field": "email",
           "code": "invalid_email",
           "message": "Enter a valid email address."
+        },
+        {
+          "field": "amount",
+          "code": "invalid_amount",
+          "message": "Amount must be a number greater than or equal to zero."
         }
       ]
     }
@@ -41,52 +65,88 @@ Example response:
 }
 ```
 
-Row numbers are spreadsheet-style row numbers: the first data row is row 2 because row 1 contains column headers.
+Row numbers match spreadsheet numbering: row 1 contains headers, so the first data record is row 2.
 
-## Local development
+## Validation rules
 
-Prerequisites: Python 3.11+ and PostgreSQL 15+.
-
-1. Create and activate a virtual environment.
-2. Install dependencies: `pip install -r requirements.txt`.
-3. Copy `.env.example` to `.env` and configure the environment variables in your shell or environment manager. Django settings read environment variables; the example file is a reference, not automatically loaded.
-4. Create the configured PostgreSQL database.
-5. Run `python manage.py check`.
-6. Run tests: `pytest`.
-7. Start the API: `python manage.py runserver`.
-
-The current validation endpoint does not persist uploaded records, so database migrations are not yet required for this feature.
-
-## Technology
-
-| Area | Technology |
+| Field | Rule |
 |---|---|
-| Language | Python |
-| Backend API | Django, Django REST Framework |
-| Data processing | Pandas, NumPy, openpyxl |
-| Database target | PostgreSQL |
-| Testing | pytest, pytest-django |
+| `name` | Must not be empty after trimming whitespace |
+| `email` | Must match the project's basic email-format pattern |
+| `amount` | Must be numeric and greater than or equal to zero |
+
+The email check is a format check, not proof that an address exists or can receive mail.
+
+## Run locally
+
+Prerequisites: Python 3.11+ and pip.
+
+1. Clone this repository and enter its directory.
+2. Create and activate a virtual environment.
+3. Install dependencies: `pip install -r requirements.txt`.
+4. Run Django checks: `python manage.py check`.
+5. Run tests: `pytest -q`.
+6. Start the API: `python manage.py runserver`.
+
+The current validation-only endpoint does not use the configured PostgreSQL database or persist uploaded records. PostgreSQL is the planned database for a future persistence milestone.
+
+## Tests and continuous integration
+
+GitHub Actions runs the Django system check and pytest suite on pushes and pull requests targeting `main`.
+
+Test coverage includes:
+- Valid and invalid row counts.
+- Missing required columns.
+- Zero-valued amounts.
+- CSV upload response and row-level errors.
+- XLSX upload response.
+- Missing file and unsupported extension responses.
+
+The workflow badge/status will reflect the latest GitHub Actions run. Do not treat a commit as proof that tests passed; check the workflow result.
 
 ## Architecture
 
-Client → Django REST API → Upload checks → Spreadsheet parsing → Vectorized validation → Structured validation report.
+```text
+HTTP multipart upload
+        |
+        v
+Django REST Framework endpoint
+        |
+        +--> file size and extension checks
+        |
+        v
+CSV / XLSX parsing
+        |
+        v
+Pandas validation
+        |
+        v
+JSON summary + row-level errors
+```
 
 See [architecture notes](docs/architecture.md) and [benchmarking policy](docs/benchmarking.md).
 
-## Next milestones
+## Screenshots
 
-- [x] Project scope and architecture notes
-- [x] Django project and validation API scaffold
-- [x] Vectorized validation and unit tests
-- [ ] Add API integration tests and malformed-file test coverage
-- [ ] Add configurable schema and stronger file-content validation
-- [ ] Add batch persistence and import job summaries
+This is currently a backend API project and has no browser-based user interface. Genuine Postman/API-client screenshots should be captured after running the API and verifying the responses. See [screenshot capture instructions](docs/screenshots/README.md). No mock screenshots are presented as proof of execution.
+
+## Roadmap
+
+- [x] Django REST API scaffold
+- [x] CSV and XLSX parsing
+- [x] Vectorized validation rules
+- [x] Unit and API test cases
+- [x] GitHub Actions test workflow
+- [ ] Validate file content/signature, not only extension
+- [ ] Add configurable schemas and stronger input limits
+- [ ] Add batch persistence and import summaries
 - [ ] Add authentication and authorization
-- [ ] Publish reproducible benchmark results
+- [ ] Add asynchronous processing for large imports
+- [ ] Add reproducible parsing, validation and persistence benchmarks
 
-## Engineering and data policy
+## Engineering notes
 
-This is an independent portfolio implementation. Employer code, confidential logic and real customer data are not included. Performance claims will be published only after reproducible tests, with validation time reported separately from database write time.
+This is an independent portfolio implementation. It does not contain employer source code, confidential business logic or customer data. Performance claims will be published only after reproducible benchmarks. Validation time must be reported separately from database write time.
 
 ## License
 
