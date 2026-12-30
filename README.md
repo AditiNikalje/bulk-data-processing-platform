@@ -1,25 +1,61 @@
 # Bulk Data Processing Platform
 
-A portfolio project exploring reliable, high-throughput spreadsheet ingestion and validation with **Python, Django REST Framework, Pandas, NumPy and PostgreSQL**.
+A portfolio project exploring reliable spreadsheet ingestion and validation with **Python, Django REST Framework, Pandas, NumPy and PostgreSQL**.
 
-> **Status:** Repository foundation. The implementation, automated tests and reproducible benchmarks are being developed incrementally. Features described as planned below are not yet available.
+> **Status:** Initial API and validation implementation committed. Batched database persistence, authentication, asynchronous jobs and reproducible benchmarks remain on the roadmap.
 
-## Problem
+## Implemented in this version
 
-Spreadsheet imports become difficult to operate as files grow: row-by-row validation is slow, users need actionable feedback for invalid records, and large writes should be handled in bounded batches.
+- Django REST Framework endpoint for CSV and XLSX uploads.
+- 10 MB request-file size limit.
+- Required-column checks for a small example schema: `name`, `email`, `amount`.
+- Vectorized Pandas validation for missing names, invalid email formats and negative/non-numeric amounts.
+- Structured row-level validation errors.
+- Unit tests for validation rules.
 
-This project demonstrates an API-driven approach with an emphasis on correctness, observability and maintainability.
+## API
 
-## Planned capabilities
+`POST /api/imports/validate/`
 
-- Upload spreadsheet files through a REST API.
-- Validate columns, required values, types and business rules.
-- Use vectorized Pandas/NumPy operations where they improve throughput.
-- Separate validation from persistence so each stage can be measured.
-- Process valid records in configurable batches.
-- Return structured row-level validation errors.
-- Track import job status and processing summaries.
-- Cover validation and API behaviour with automated tests.
+Send a multipart form-data request with a `file` field containing a CSV or XLSX file. The example schema must contain `name`, `email` and `amount`.
+
+Example response:
+
+```json
+{
+  "total_rows": 2,
+  "valid_rows": 1,
+  "invalid_rows": 1,
+  "errors": [
+    {
+      "row": 3,
+      "errors": [
+        {
+          "field": "email",
+          "code": "invalid_email",
+          "message": "Enter a valid email address."
+        }
+      ]
+    }
+  ]
+}
+```
+
+Row numbers are spreadsheet-style row numbers: the first data row is row 2 because row 1 contains column headers.
+
+## Local development
+
+Prerequisites: Python 3.11+ and PostgreSQL 15+.
+
+1. Create and activate a virtual environment.
+2. Install dependencies: `pip install -r requirements.txt`.
+3. Copy `.env.example` to `.env` and configure the environment variables in your shell or environment manager. Django settings read environment variables; the example file is a reference, not automatically loaded.
+4. Create the configured PostgreSQL database.
+5. Run `python manage.py check`.
+6. Run tests: `pytest`.
+7. Start the API: `python manage.py runserver`.
+
+The current validation endpoint does not persist uploaded records, so database migrations are not yet required for this feature.
 
 ## Technology
 
@@ -28,41 +64,30 @@ This project demonstrates an API-driven approach with an emphasis on correctness
 | Language | Python |
 | Backend API | Django, Django REST Framework |
 | Data processing | Pandas, NumPy, openpyxl |
-| Database | PostgreSQL |
+| Database target | PostgreSQL |
 | Testing | pytest, pytest-django |
-| API verification | Postman / HTTP client |
 
-## Architecture at a glance
+## Architecture
 
-Client → Django REST API → Upload and file checks → Parsing and normalization → Vectorized validation → Batched persistence → PostgreSQL
+Client → Django REST API → Upload checks → Spreadsheet parsing → Vectorized validation → Structured validation report.
 
-See [architecture notes](docs/architecture.md) for intended boundaries and design decisions.
+See [architecture notes](docs/architecture.md) and [benchmarking policy](docs/benchmarking.md).
 
-## Local development
+## Next milestones
 
-The application scaffold is being added. Exact setup commands, environment variables and migration steps will be documented alongside the backend implementation.
-
-Planned prerequisites: Python 3.11+, PostgreSQL 15+, pip and virtualenv.
-
-Do not commit customer spreadsheets, employer data, credentials, database dumps or environment files. Use synthetic sample data only.
-
-## Performance and correctness
-
-Performance claims will be published only with reproducible benchmarks recording dataset size and schema, hardware and package versions, validation time separately from database write time, batch size, and correctness checks.
-
-A previous work scenario motivated this portfolio project, but employer code, data and confidential implementation details are not included. Any benchmark published here will be measured against this independent implementation.
-
-## Roadmap
-
-- [x] Establish project scope and architecture notes
-- [ ] Add Django project and REST API scaffold
-- [ ] Implement spreadsheet parsing and schema checks
-- [ ] Implement vectorized validation
-- [ ] Add batch persistence and job summaries
-- [ ] Add unit and API tests
+- [x] Project scope and architecture notes
+- [x] Django project and validation API scaffold
+- [x] Vectorized validation and unit tests
+- [ ] Add API integration tests and malformed-file test coverage
+- [ ] Add configurable schema and stronger file-content validation
+- [ ] Add batch persistence and import job summaries
+- [ ] Add authentication and authorization
 - [ ] Publish reproducible benchmark results
-- [ ] Add example requests and response payloads
+
+## Engineering and data policy
+
+This is an independent portfolio implementation. Employer code, confidential logic and real customer data are not included. Performance claims will be published only after reproducible tests, with validation time reported separately from database write time.
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
