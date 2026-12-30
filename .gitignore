@@ -44,3 +44,4 @@ Thumbs.db
 *.xls
 *.csv
 !sample_data/README.md
+!sample_data/*.csv
